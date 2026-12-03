@@ -1,0 +1,18 @@
+{
+  "name": "pekooc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PEKOOC - AI-powered multi-vendor shopping & gifting marketplace",
+  "workspaces": ["server", "client"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "build": "npm run db:generate -w server && npm run build -w client && npm run build -w server",
+    "start": "npm run start -w server",
+    "db:migrate": "npm run db:migrate -w server",
+    "db:deploy": "npm run db:deploy -w server",
+    "db:push": "npm run db:push -w server",
+    "db:seed": "npm run db:seed -w server"
+  }
+}

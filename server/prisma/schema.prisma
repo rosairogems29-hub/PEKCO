@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role          { CUSTOMER SELLER ADMIN }
+enum SellerStatus  { PENDING APPROVED SUSPENDED }
+enum CategoryKind  { SHOPPING GIFTS }
+enum ProductStatus { DRAFT ACTIVE ARCHIVED }
+enum OrderStatus   { PENDING CONFIRMED PACKED SHIPPED DELIVERED CANCELLED }
+enum PaymentMethod { COD ONLINE }
+enum PaymentStatus { UNPAID PAID FAILED REFUNDED }
+enum ReminderType  { BIRTHDAY ANNIVERSARY OTHER }
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  phone         String?
+  role          Role           @default(CUSTOMER)
+  disabled      Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  seller        SellerProfile?
+  wishlist      WishlistItem[]
+  orders        Order[]
+  reminders     Reminder[]
+  notifications Notification[]
+}
+
+model SellerProfile {
+  id          String       @id @default(cuid())
+  userId      String       @unique
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeName   String
+  description String       @default("")
+  status      SellerStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  products    Product[]
+  items       OrderItem[]
+}
+
+model Category {
+  id       String       @id @default(cuid())
+  name     String
+  slug     String       @unique
+  kind     CategoryKind
+  products Product[]
+}
+
+model Product {
+  id          String         @id @default(cuid())
+  sellerId    String
+  seller      SellerProfile  @relation(fields: [sellerId], references: [id])
+  categoryId  String
+  category    Category       @relation(fields: [categoryId], references: [id])
+  title       String
+  slug        String         @unique
+  description String
+  priceCents  Int
+  stock       Int            @default(0)
+  imageUrl    String?
+  tags        String[]
+  status      ProductStatus  @default(DRAFT)
+  isDemo      Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  wishlist    WishlistItem[]
+  orderItems  OrderItem[]
+  views       ProductView[]
+
+  @@index([status, categoryId])
+  @@index([sellerId])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+model GiftWrapping {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String    @default("")
+  priceCents  Int       @default(0)
+  active      Boolean   @default(true)
+  boxes       GiftBox[]
+}
+
+model GiftBox {
+  id            String        @id @default(cuid())
+  orderId       String        @unique
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  wrappingId    String?
+  wrapping      GiftWrapping? @relation(fields: [wrappingId], references: [id])
+  ribbonColor   String?
+  recipientName String?
+  cardMessage   String?
+}
+
+model Order {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  status         OrderStatus   @default(PENDING)
+  paymentMethod  PaymentMethod
+  paymentStatus  PaymentStatus @default(UNPAID)
+  totalCents     Int
+  currency       String
+  shipName       String
+  shipPhone      String
+  shipAddress    String
+  shipCity       String
+  shipCountry    String
+  shipPostalCode String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  items          OrderItem[]
+  events         OrderEvent[]
+  payment        Payment?
+  giftBox        GiftBox?
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model OrderItem {
+  id             String        @id @default(cuid())
+  orderId        String
+  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product       @relation(fields: [productId], references: [id])
+  sellerId       String
+  seller         SellerProfile @relation(fields: [sellerId], references: [id])
+  title          String
+  unitPriceCents Int
+  quantity       Int
+  status         OrderStatus   @default(PENDING)
+
+  @@index([sellerId])
+  @@index([productId])
+}
+
+model OrderEvent {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderId     String        @unique
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider    String
+  providerRef String?
+  status      PaymentStatus @default(UNPAID)
+  amountCents Int
+  createdAt   DateTime      @default(now())
+}
+
+model Reminder {
+  id               String       @id @default(cuid())
+  userId           String
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title            String
+  recipientName    String?
+  date             DateTime
+  type             ReminderType @default(BIRTHDAY)
+  remindDaysBefore Int          @default(7)
+  lastNotifiedYear Int?
+  createdAt        DateTime     @default(now())
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model SearchLog {
+  id          String   @id @default(cuid())
+  query       String
+  resultCount Int
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ProductView {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([productId, createdAt])
+}
